@@ -597,6 +597,7 @@ function logAnswer(p, q, mode, pick) {
 setInterval(() => { if (logDirty) { logDirty = false; try { localStorage.setItem(LKEY, JSON.stringify(LOG)); } catch (e) {} } }, 1500);
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo') || params.has('showcase');
+try { if (!DEMO) window.name = 'bosssquad-display'; } catch (e) {}   // lets the teacher panel's links find this tab
 function peerServer() {
   const p = params.get('peer');
   if (p) { const [host, port] = p.split(':'); return { host, port: +(port || 443), path: '/', secure: (port || '443') === '443' }; }
@@ -1635,7 +1636,7 @@ let sheetLoadId = 0;
 async function loadSheet(url) {
   const id = Sheets.id(url), my = ++sheetLoadId;
   if (!id) { setSheet({ url, id: null, state: 'error', message: 'That doesn’t look like a Google Sheets link. Copy it from the address bar of the sheet.' }); return; }
-  setSheet({ url, id, state: 'loading', message: 'Reading the sheet…', warnings: [], stale: false, pics: 0, picsOk: 0, picsFailed: 0 });
+  setSheet({ url, id, name: null, state: 'loading', message: 'Reading the sheet…', warnings: [], stale: false, pics: 0, picsOk: 0, picsFailed: 0 });
   try {
     try { await Sheets.query(id, 'Questions', 'select A limit 1', 15000); }
     catch (e) { throw new Error(e.access ? 'I can’t open that sheet. In the sheet, click Share and set General access to “Anyone with the link” (Viewer).' : 'The sheet needs a tab named “Questions”.'); }
@@ -1659,7 +1660,8 @@ async function loadSheet(url) {
     if (!qs.length) throw new Error('I didn’t find any usable questions on the Questions tab.');
     G.sheetQs = qs; G.source = 'sheet'; BANK = qs; G.qIndex = -1;
     const keys = [...new Set(qs.flatMap(qRefs))];
-    setSheet({ state: 'ready', message: '', warnings, stale: !!(meta && edited && edited > meta.preparedAt), preparedAt: meta ? meta.preparedAt : null,
+    const name = meta && meta.name && (!meta.id || meta.id === id) ? String(meta.name).slice(0, 120) : null;   // a copy keeps the template's old name until it runs Prepare
+    setSheet({ state: 'ready', message: '', warnings, name, stale: !!(meta && edited && edited > meta.preparedAt), preparedAt: meta ? meta.preparedAt : null,
                prepared: !!meta, count: qs.length, issues: qs.filter(q => q.issue).length, pics: keys.length });
     feed(`Loaded ${qs.length} questions`, COL.lime);
     await Promise.all(Array.from({ length: 3 }, async () => { while (keys.length) { await ensureImage(keys.shift()); } }));
